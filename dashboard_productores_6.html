@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seguimiento de productores</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#ffffff; --bg2:#f5f5f3; --bg3:#efefec;
+  --text:#1a1a18; --text2:#6b6b66; --text3:#9b9b96;
+  --border:rgba(0,0,0,0.12); --border2:rgba(0,0,0,0.22);
+  --info-bg:#e6f1fb; --info-text:#185fa5;
+  --success-bg:#eaf3de; --success-text:#3b6d11;
+  --warn-bg:#faeeda; --warn-text:#854f0b;
+  --danger-bg:#fcebeb; --danger-text:#a32d2d;
+  --radius:8px; --radius-lg:12px;
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
+}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1c1a;--bg2:#242422;--bg3:#2c2c2a;--text:#f0f0ee;--text2:#a0a09a;--text3:#6a6a64;--border:rgba(255,255,255,0.12);--border2:rgba(255,255,255,0.22);--info-bg:#0c2840;--info-text:#85b7eb;--success-bg:#0a2010;--success-text:#97c459;--warn-bg:#2a1e00;--warn-text:#fac775;--danger-bg:#2a0a0a;--danger-text:#f09595;}}
+body{font-family:var(--font);background:var(--bg3);color:var(--text);font-size:15px;min-height:100vh;}
+.shell{max-width:860px;margin:0 auto;background:var(--bg);min-height:100vh;border-left:0.5px solid var(--border);border-right:0.5px solid var(--border);}
+.header{padding:1.25rem 1.5rem 0.75rem;border-bottom:0.5px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
+.header h1{font-size:19px;font-weight:500;}
+.header p{font-size:12px;color:var(--text2);margin-top:3px;}
+.status{font-size:11px;padding:3px 9px;border-radius:20px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}
+.status.loading{background:var(--warn-bg);color:var(--warn-text);}
+.status.ok{background:var(--success-bg);color:var(--success-text);}
+.status.error{background:var(--danger-bg);color:var(--danger-text);}
+.nav{display:flex;border-bottom:0.5px solid var(--border);padding:0 1.5rem;overflow-x:auto;}
+.nav-tab{font-size:13px;padding:9px 14px;border:none;background:transparent;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;margin-bottom:-0.5px;white-space:nowrap;font-family:var(--font);}
+.nav-tab.active{color:var(--info-text);border-bottom-color:#378ADD;font-weight:500;}
+.controls{padding:0.75rem 1.5rem;display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-bottom:0.5px solid var(--border);}
+.controls label{font-size:13px;color:var(--text2);}
+.controls select{font-size:13px;padding:4px 8px;border-radius:var(--radius);border:0.5px solid var(--border2);background:var(--bg);color:var(--text);cursor:pointer;font-family:var(--font);}
+.zone-badge{font-size:12px;color:var(--text2);margin-left:8px;display:flex;align-items:center;gap:4px;}
+.page{display:none;} .page.active{display:block;}
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;padding:1rem 1.5rem;}
+.metric-card{background:var(--bg2);border-radius:var(--radius);padding:0.75rem 1rem;}
+.mlabel{font-size:11px;color:var(--text2);margin-bottom:4px;}
+.mvalue{font-size:22px;font-weight:500;}
+.msub{font-size:11px;color:var(--text2);margin-top:2px;}
+.good{color:#1D9E75;} .warn{color:#BA7517;} .bad{color:#E24B4A;}
+.section{padding:0 1.5rem 1.25rem;}
+.section-title{font-size:12px;font-weight:500;color:var(--text2);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em;}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:10px;font-size:12px;color:var(--text2);}
+.legend span{display:flex;align-items:center;gap:5px;}
+.lbox{width:10px;height:10px;border-radius:2px;display:inline-block;}
+.tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;}
+.tab{font-size:12px;padding:4px 10px;border-radius:var(--radius);border:0.5px solid var(--border2);cursor:pointer;background:transparent;color:var(--text2);font-family:var(--font);}
+.tab.active{background:var(--info-bg);color:var(--info-text);border-color:transparent;}
+.sem-table{width:100%;border-collapse:collapse;font-size:12px;}
+.sem-table th{text-align:left;padding:7px 9px;color:var(--text2);font-weight:400;border-bottom:0.5px solid var(--border);}
+.sem-table td{padding:7px 9px;border-bottom:0.5px solid var(--border);color:var(--text);}
+.sem-table tr:last-child td{border-bottom:none;}
+.badge{display:inline-block;padding:2px 7px;border-radius:20px;font-size:11px;font-weight:500;}
+.bg{background:var(--success-bg);color:var(--success-text);}
+.bw{background:var(--warn-bg);color:var(--warn-text);}
+.bb{background:var(--danger-bg);color:var(--danger-text);}
+.divider{border:none;border-top:0.5px solid var(--border);margin:0 1.5rem 1rem;}
+.producer-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;padding:1rem 1.5rem;}
+.producer-card{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem;}
+.producer-card h3{font-size:14px;font-weight:500;margin-bottom:4px;}
+.producer-card .zone{font-size:11px;color:var(--text2);margin-bottom:10px;display:flex;align-items:center;gap:4px;}
+.producer-card .big{font-size:28px;font-weight:500;margin-bottom:2px;}
+.producer-card .sub{font-size:11px;color:var(--text2);}
+.cal-wrap{padding:0 1.5rem 1.5rem;}
+.cal-month-labels{display:flex;padding-left:130px;margin-bottom:4px;}
+.cal-month-label{flex:1;font-size:10px;color:var(--text3);text-align:center;}
+.cal-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.cal-name{width:122px;font-size:11px;color:var(--text2);flex-shrink:0;line-height:1.3;}
+.cal-track{flex:1;height:20px;background:var(--bg2);border-radius:4px;position:relative;overflow:hidden;}
+.cal-seg{position:absolute;top:0;height:100%;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;color:white;overflow:hidden;white-space:nowrap;}
+.month-table{width:100%;border-collapse:collapse;font-size:12px;}
+.month-table th{text-align:left;padding:6px 8px;color:var(--text2);font-weight:400;border-bottom:0.5px solid var(--border);white-space:nowrap;}
+.month-table td{padding:6px 8px;border-bottom:0.5px solid var(--border);color:var(--text);}
+.month-table tr:last-child td{border-bottom:none;}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<div class="header">
+  <div>
+    <h1>Seguimiento de productores</h1>
+    <p>Kg comprometidos vs. comprados · Mengual · Algarve · Juez Perez</p>
+  </div>
+  <span class="status loading" id="statusBadge"><i class="ti ti-refresh"></i> Cargando...</span>
+</div>
+
+<div class="nav">
+  <button class="nav-tab active" onclick="showPage('general',this)">Resumen general</button>
+  <button class="nav-tab" onclick="showPage('mengual',this)">Mengual</button>
+  <button class="nav-tab" onclick="showPage('algarve',this)">Algarve</button>
+  <button class="nav-tab" onclick="showPage('juezperez',this)">Juez Perez</button>
+</div>
+
+<!-- GENERAL -->
+<div class="page active" id="page-general">
+  <div class="controls">
+    <label>Año:</label><select id="genYearFilter" onchange="renderGeneral()"><option value="all">Todos</option></select>
+    <label>Semestre:</label><select id="genSemFilter" onchange="renderGeneral()"><option value="all">Todos</option></select>
+    <label>Mes:</label><select id="genMonthFilter" onchange="renderGeneral()"><option value="all">Todos</option></select>
+  </div>
+  <div class="producer-cards" id="producerCards"></div>
+  <hr class="divider">
+  <div class="section"><div class="section-title">Calendario de abastecimiento</div></div>
+  <div class="cal-wrap">
+    <div class="cal-month-labels"><div class="cal-month-label">Ene</div><div class="cal-month-label">Feb</div><div class="cal-month-label">Mar</div><div class="cal-month-label">Abr</div><div class="cal-month-label">May</div><div class="cal-month-label">Jun</div><div class="cal-month-label">Jul</div><div class="cal-month-label">Ago</div><div class="cal-month-label">Sep</div><div class="cal-month-label">Oct</div><div class="cal-month-label">Nov</div><div class="cal-month-label">Dic</div></div>
+    <div class="cal-row"><div class="cal-name">Mengual<br>(Rodeo del Medio)</div><div class="cal-track"><div class="cal-seg" style="left:21%;width:29%;background:#7F77DD">Alta</div><div class="cal-seg" style="left:50%;width:25%;background:#7F77DD;opacity:0.4">Menor</div><div class="cal-seg" style="left:75%;width:25%;background:#7F77DD">Alta</div></div></div>
+    <div class="cal-row"><div class="cal-name">Mengual<br>(Tunuyán)</div><div class="cal-track"><div class="cal-seg" style="left:0%;width:21%;background:#BA7517">Dic→Mar</div><div class="cal-seg" style="left:96%;width:4%;background:#BA7517"></div></div></div>
+    <div class="cal-row"><div class="cal-name">Algarve<br>(Mar del Plata)</div><div class="cal-track"><div class="cal-seg" style="left:0%;width:29%;background:#1D9E75">Nov→Abr</div><div class="cal-seg" style="left:83%;width:17%;background:#1D9E75">Nov→</div></div></div>
+    <div class="cal-row"><div class="cal-name">Juez Perez<br>(Tafí del Valle)</div><div class="cal-track"><div class="cal-seg" style="left:0%;width:25%;background:#D85A30">Ene→Mar</div></div></div>
+    <div class="cal-row"><div class="cal-name">Juez Perez<br>(Sgo del Estero)</div><div class="cal-track"><div class="cal-seg" style="left:46%;width:29%;background:#D85A30;opacity:0.7">Jun→Sep</div></div></div>
+    <div class="cal-row"><div class="cal-name">La Plata / Poblet</div><div class="cal-track"><div class="cal-seg" style="left:17%;width:17%;background:#888780">Mar→Abr</div><div class="cal-seg" style="left:75%;width:25%;background:#888780">Oct→Dic</div></div></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Cumplimiento por producto — todos los productores</div>
+    <div class="legend"><span><span class="lbox" style="background:#378ADD"></span>Mengual</span><span><span class="lbox" style="background:#1D9E75"></span>Algarve</span><span><span class="lbox" style="background:#D85A30"></span>Juez Perez</span></div>
+    <div style="position:relative;width:100%;height:260px"><canvas id="genBarChart"></canvas></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Cumplimiento mes a mes</div>
+    <div class="legend"><span><span class="lbox" style="background:#378ADD"></span>Mengual</span><span><span class="lbox" style="background:#1D9E75"></span>Algarve</span><span><span class="lbox" style="background:#D85A30"></span>Juez Perez</span></div>
+    <div style="position:relative;width:100%;height:240px"><canvas id="genMonthChart"></canvas></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Resumen semestral</div>
+    <table class="sem-table">
+      <thead><tr><th>Productor</th><th>Período</th><th>Comprometido</th><th>Comprado</th><th>Cumplimiento</th></tr></thead>
+      <tbody id="genTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- MENGUAL -->
+<div class="page" id="page-mengual">
+  <div class="controls">
+    <label>Año:</label><select id="mYearFilter" onchange="buildSubFilters('mengual');renderProd('mengual')"><option value="all">Todos</option></select>
+    <label>Semestre:</label><select id="mSemFilter" onchange="renderProd('mengual')"><option value="all">Todos</option></select>
+    <label>Mes:</label><select id="mMonthFilter" onchange="renderProd('mengual')"><option value="all">Todos</option></select>
+    <span class="zone-badge"><i class="ti ti-map-pin"></i> Mendoza · Todo el año</span>
+  </div>
+  <div class="metrics-grid" id="mMetrics"></div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Comprometido vs. comprado</div>
+    <div class="legend"><span><span class="lbox" style="background:#378ADD"></span>Comprometido</span><span><span class="lbox" style="background:#1D9E75"></span>Comprado</span></div>
+    <div style="position:relative;width:100%;height:240px"><canvas id="mBarChart"></canvas></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Cumplimiento mes a mes</div>
+    <div style="position:relative;width:100%;height:200px"><canvas id="mMonthChart"></canvas></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Evolución semanal</div>
+    <div class="tabs" id="mTabs"></div>
+    <div class="legend"><span><span class="lbox" style="background:#378ADD;opacity:0.7"></span>Comprometido</span><span><span class="lbox" style="background:#1D9E75"></span>Comprado</span></div>
+    <div style="position:relative;width:100%;height:210px"><canvas id="mLineChart"></canvas></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Detalle mensual por producto</div>
+    <div style="overflow-x:auto" id="mMonthTable"></div>
+  </div>
+</div>
+
+<!-- ALGARVE -->
+<div class="page" id="page-algarve">
+  <div class="controls">
+    <label>Año:</label><select id="aYearFilter" onchange="buildSubFilters('algarve');renderProd('algarve')"><option value="all">Todos</option></select>
+    <label>Semestre:</label><select id="aSemFilter" onchange="renderProd('algarve')"><option value="all">Todos</option></select>
+    <label>Mes:</label><select id="aMonthFilter" onchange="renderProd('algarve')"><option value="all">Todos</option></select>
+    <span class="zone-badge"><i class="ti ti-map-pin"></i> Mar del Plata · Nov–Abr</span>
+  </div>
+  <div class="metrics-grid" id="aMetrics"></div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Comprometido vs. comprado</div>
+    <div class="legend"><span><span class="lbox" style="background:#378ADD"></span>Comprometido</span><span><span class="lbox" style="background:#1D9E75"></span>Comprado</span></div>
+    <div style="position:relative;width:100%;height:240px"><canvas id="aBarChart"></canvas></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Cumplimiento mes a mes</div>
+    <div style="position:relative;width:100%;height:200px"><canvas id="aMonthChart"></canvas></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Evolución semanal</div>
+    <div class="tabs" id="aTabs"></div>
+    <div class="legend"><span><span class="lbox" style="background:#378ADD;opacity:0.7"></span>Comprometido</span><span><span class="lbox" style="background:#1D9E75"></span>Comprado</span></div>
+    <div style="position:relative;width:100%;height:210px"><canvas id="aLineChart"></canvas></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Detalle mensual por producto</div>
+    <div style="overflow-x:auto" id="aMonthTable"></div>
+  </div>
+</div>
+
+<!-- JUEZ PEREZ -->
+<div class="page" id="page-juezperez">
+  <div class="controls">
+    <label>Año:</label><select id="jYearFilter" onchange="buildSubFilters('juezperez');renderProd('juezperez')"><option value="all">Todos</option></select>
+    <label>Semestre:</label><select id="jSemFilter" onchange="renderProd('juezperez')"><option value="all">Todos</option></select>
+    <label>Mes:</label><select id="jMonthFilter" onchange="renderProd('juezperez')"><option value="all">Todos</option></select>
+    <span class="zone-badge"><i class="ti ti-map-pin"></i> Tafí del Valle · Ene–Mar · Santiago del Estero · Jun–Sep</span>
+  </div>
+  <div class="metrics-grid" id="jMetrics"></div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Comprometido vs. comprado</div>
+    <div class="legend"><span><span class="lbox" style="background:#378ADD"></span>Comprometido</span><span><span class="lbox" style="background:#1D9E75"></span>Comprado</span></div>
+    <div style="position:relative;width:100%;height:240px"><canvas id="jBarChart"></canvas></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Cumplimiento mes a mes</div>
+    <div style="position:relative;width:100%;height:200px"><canvas id="jMonthChart"></canvas></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Evolución semanal</div>
+    <div class="tabs" id="jTabs"></div>
+    <div class="legend"><span><span class="lbox" style="background:#378ADD;opacity:0.7"></span>Comprometido</span><span><span class="lbox" style="background:#1D9E75"></span>Comprado</span></div>
+    <div style="position:relative;width:100%;height:210px"><canvas id="jLineChart"></canvas></div>
+  </div>
+  <hr class="divider">
+  <div class="section">
+    <div class="section-title">Detalle mensual por producto</div>
+    <div style="overflow-x:auto" id="jMonthTable"></div>
+  </div>
+</div>
+
+</div>
+
+<script>
+const SOURCES = {
+  mengual:   { gid:'2136439776', label:'Mengual',    zona:'Mendoza' },
+  algarve:   { gid:'2058108795', label:'Algarve',    zona:'Mar del Plata' },
+  juezperez: { gid:'1921633668', label:'Juez Perez', zona:'Tafí del Valle / Santiago del Estero' }
+};
+const SHEET_ID = '2PACX-1vR-z6VhCgMAe5yYPjkcYCBhASmDzk5pzdaVvQI25sFgAoOywCPT-bu0DMdw8LMWVrEyeGkZNo8iN399';
+const COLORS = { mengual:'#378ADD', algarve:'#1D9E75', juezperez:'#D85A30' };
+const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+let DATA = { mengual:[], algarve:[], juezperez:[] };
+let activeProd = { mengual:'', algarve:'', juezperez:'' };
+let charts = {};
+
+// Fetch CSV via Google Visualization API (no CORS issues)
+function fetchSheetCSV(gid) {
+  return new Promise((resolve, reject) => {
+    const cbName = '_cb_' + gid + '_' + Date.now();
+    const url = `https://docs.google.com/spreadsheets/d/e/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}`;
+    // Try fetch first (works when sheet is public)
+    fetch(url)
+      .then(r => r.text())
+      .then(text => resolve(text))
+      .catch(() => reject(new Error('fetch failed')));
+  });
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  if (lines.length < 2) return [];
+  // Remove surrounding quotes from header
+  const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g,'').trim());
+  const iSem = headers.findIndex(h => h.toLowerCase().includes('semana'));
+  const iProd = headers.findIndex(h => h.toLowerCase().includes('producto'));
+  const iComp = headers.findIndex(h => h.toLowerCase().includes('comprometido'));
+  const iCompr = headers.findIndex(h => h.toLowerCase().includes('comprado'));
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g,'').trim());
+    if (!cols[iSem] || !cols[iProd]) continue;
+    const sem = cols[iSem];
+    const m = sem.match(/^(\d{4})-(\d{2})-S(\d)$/);
+    if (!m) continue;
+    const yr = m[1], mo = parseInt(m[2]);
+    rows.push({
+      semana: sem,
+      producto: cols[iProd],
+      comprometido: parseFloat(cols[iComp]||'0') || 0,
+      comprado: parseFloat(cols[iCompr]||'0') || 0,
+      year: yr,
+      month: mo,
+      semNum: parseInt(m[3]),
+      semLabel: `${yr} — ${mo<=6?'S1':'S2'}`,
+      monthKey: `${yr}-${m[2]}`
+    });
+  }
+  return rows;
+}
+
+function cumpl(c,b){return c>0?Math.round(b/c*100):0;}
+function bclass(p){return p>=90?'good':p>=75?'warn':'bad';}
+function bc(p){return p>=90?'bg':p>=75?'bw':'bb';}
+function productos(key){return[...new Set(DATA[key].map(r=>r.producto))].sort();}
+function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+function showPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function getFilters(key){
+  const y={mengual:'mYearFilter',algarve:'aYearFilter',juezperez:'jYearFilter'}[key];
+  const s={mengual:'mSemFilter',algarve:'aSemFilter',juezperez:'jSemFilter'}[key];
+  const m={mengual:'mMonthFilter',algarve:'aMonthFilter',juezperez:'jMonthFilter'}[key];
+  return{year:document.getElementById(y).value,sem:document.getElementById(s).value,month:document.getElementById(m).value};
+}
+
+function filteredBy(key){
+  const f=getFilters(key);
+  return DATA[key].filter(r=>(f.year==='all'||r.year===f.year)&&(f.sem==='all'||r.semLabel===f.sem)&&(f.month==='all'||r.month===parseInt(f.month)));
+}
+
+function filteredByGen(){
+  const yr=document.getElementById('genYearFilter').value;
+  const sm=document.getElementById('genSemFilter').value;
+  const mo=document.getElementById('genMonthFilter').value;
+  const f=d=>(yr==='all'||d.year===yr)&&(sm==='all'||d.semLabel===sm)&&(mo==='all'||d.month===parseInt(mo));
+  return{mengual:DATA.mengual.filter(f),algarve:DATA.algarve.filter(f),juezperez:DATA.juezperez.filter(f)};
+}
+
+function buildGlobalFilters(){
+  const all=[...DATA.mengual,...DATA.algarve,...DATA.juezperez];
+  const years=[...new Set(all.map(r=>r.year))].sort();
+  const sems=[...new Set(all.map(r=>r.semLabel))].sort();
+  const months=[...new Set(all.map(r=>r.month))].sort((a,b)=>a-b);
+  document.getElementById('genYearFilter').innerHTML='<option value="all">Todos</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');
+  document.getElementById('genSemFilter').innerHTML='<option value="all">Todos</option>'+sems.map(s=>`<option value="${s}">${s}</option>`).join('');
+  document.getElementById('genMonthFilter').innerHTML='<option value="all">Todos</option>'+months.map(m=>`<option value="${m}">${MESES[m-1]}</option>`).join('');
+}
+
+function buildSubFilters(key){
+  const yId={mengual:'mYearFilter',algarve:'aYearFilter',juezperez:'jYearFilter'}[key];
+  const sId={mengual:'mSemFilter',algarve:'aSemFilter',juezperez:'jSemFilter'}[key];
+  const mId={mengual:'mMonthFilter',algarve:'aMonthFilter',juezperez:'jMonthFilter'}[key];
+  const yr=document.getElementById(yId).value;
+  const base=yr==='all'?DATA[key]:DATA[key].filter(r=>r.year===yr);
+  const sems=[...new Set(base.map(r=>r.semLabel))].sort();
+  const months=[...new Set(base.map(r=>r.month))].sort((a,b)=>a-b);
+  document.getElementById(sId).innerHTML='<option value="all">Todos</option>'+sems.map(s=>`<option value="${s}">${s}</option>`).join('');
+  document.getElementById(mId).innerHTML='<option value="all">Todos</option>'+months.map(m=>`<option value="${m}">${MESES[m-1]}</option>`).join('');
+}
+
+function buildAllSubFilters(){
+  ['mengual','algarve','juezperez'].forEach(key=>{
+    const yId={mengual:'mYearFilter',algarve:'aYearFilter',juezperez:'jYearFilter'}[key];
+    const years=[...new Set(DATA[key].map(r=>r.year))].sort();
+    document.getElementById(yId).innerHTML='<option value="all">Todos</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');
+    buildSubFilters(key);
+  });
+}
+
+function renderMetrics(key,elId){
+  const data=filteredBy(key),prods=productos(key);
+  document.getElementById(elId).innerHTML=prods.map(p=>{
+    const rows=data.filter(r=>r.producto===p);
+    const tc=rows.reduce((a,r)=>a+r.comprometido,0),tb=rows.reduce((a,r)=>a+r.comprado,0),pct=cumpl(tc,tb);
+    return`<div class="metric-card"><div class="mlabel">${p}</div><div class="mvalue ${bclass(pct)}">${pct}%</div><div class="msub">${tb.toLocaleString('es-AR')} / ${tc.toLocaleString('es-AR')} kg</div></div>`;
+  }).join('');
+}
+
+function renderBar(key,canvasId){
+  const data=filteredBy(key),prods=productos(key);
+  destroyChart(canvasId);
+  charts[canvasId]=new Chart(document.getElementById(canvasId),{type:'bar',data:{labels:prods,datasets:[
+    {label:'Comprometido',data:prods.map(p=>data.filter(r=>r.producto===p).reduce((a,r)=>a+r.comprometido,0)),backgroundColor:'#378ADD',borderRadius:3},
+    {label:'Comprado',data:prods.map(p=>data.filter(r=>r.producto===p).reduce((a,r)=>a+r.comprado,0)),backgroundColor:'#1D9E75',borderRadius:3}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{autoSkip:false,font:{size:11}},grid:{display:false}},y:{ticks:{callback:v=>v.toLocaleString('es-AR'),font:{size:11}},grid:{color:'rgba(128,128,128,0.1)'}}}}});
+}
+
+function renderMonthChart(key,canvasId){
+  const data=filteredBy(key);
+  const mks=[...new Set(data.map(r=>r.monthKey))].sort();
+  const labels=mks.map(mk=>{const p=mk.split('-');return MESES[parseInt(p[1])-1]+' '+p[0].slice(2);});
+  const pcts=mks.map(mk=>cumpl(data.filter(r=>r.monthKey===mk).reduce((a,r)=>a+r.comprometido,0),data.filter(r=>r.monthKey===mk).reduce((a,r)=>a+r.comprado,0)));
+  destroyChart(canvasId);
+  charts[canvasId]=new Chart(document.getElementById(canvasId),{type:'bar',data:{labels,datasets:[{label:'Cumplimiento %',data:pcts,backgroundColor:pcts.map(p=>p>=90?'#1D9E75':p>=75?'#BA7517':'#E24B4A'),borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.raw}% cumplimiento`}}},scales:{x:{ticks:{font:{size:10},maxRotation:45,autoSkip:true,maxTicksLimit:18},grid:{display:false}},y:{min:0,max:150,ticks:{callback:v=>v+'%',font:{size:11}},grid:{color:'rgba(128,128,128,0.1)'}}}}});
+}
+
+function renderMonthTable(key,elId){
+  const data=filteredBy(key),prods=productos(key);
+  const mks=[...new Set(data.map(r=>r.monthKey))].sort();
+  if(!mks.length){document.getElementById(elId).innerHTML='<p style="color:var(--text2);font-size:13px;padding:8px 0">Sin datos.</p>';return;}
+  let html=`<table class="month-table"><thead><tr><th>Mes</th>${prods.map(p=>`<th colspan="2" style="text-align:center;border-left:0.5px solid var(--border)">${p}</th>`).join('')}<th style="text-align:center;border-left:0.5px solid var(--border)">Total</th></tr><tr><th></th>${prods.map(()=>'<th style="border-left:0.5px solid var(--border)">Comp.</th><th>Comprado</th>').join('')}<th style="border-left:0.5px solid var(--border)">%</th></tr></thead><tbody>`;
+  mks.forEach(mk=>{
+    const p=mk.split('-'),label=MESES[parseInt(p[1])-1]+' '+p[0];
+    const mdata=data.filter(r=>r.monthKey===mk);
+    let tc=0,tb=0;
+    const cells=prods.map(prod=>{
+      const rows=mdata.filter(r=>r.producto===prod);
+      const c=rows.reduce((a,r)=>a+r.comprometido,0),b=rows.reduce((a,r)=>a+r.comprado,0);
+      tc+=c;tb+=b;
+      return`<td style="border-left:0.5px solid var(--border)">${c.toLocaleString('es-AR')}</td><td><span class="badge ${bc(cumpl(c,b))}">${b.toLocaleString('es-AR')} (${cumpl(c,b)}%)</span></td>`;
+    }).join('');
+    html+=`<tr><td style="font-weight:500;white-space:nowrap">${label}</td>${cells}<td style="border-left:0.5px solid var(--border)"><span class="badge ${bc(cumpl(tc,tb))}">${cumpl(tc,tb)}%</span></td></tr>`;
+  });
+  html+='</tbody></table>';
+  document.getElementById(elId).innerHTML=html;
+}
+
+function renderTabs(key,tabsId,lineId){
+  const prods=productos(key);
+  if(!activeProd[key])activeProd[key]=prods[0]||'';
+  document.getElementById(tabsId).innerHTML=prods.map(p=>`<button class="tab ${p===activeProd[key]?'active':''}" onclick="setP('${key}','${p}','${tabsId}','${lineId}')">${p}</button>`).join('');
+}
+function setP(key,p,ti,li){activeProd[key]=p;renderTabs(key,ti,li);renderLine(key,li);}
+
+function renderLine(key,canvasId){
+  const data=filteredBy(key).filter(r=>r.producto===activeProd[key]);
+  const weeks=[...new Set(data.map(r=>r.semana))].sort();
+  destroyChart(canvasId);
+  charts[canvasId]=new Chart(document.getElementById(canvasId),{type:'line',data:{labels:weeks,datasets:[
+    {label:'Comprometido',data:weeks.map(w=>{const r=data.find(x=>x.semana===w);return r?r.comprometido:null;}),borderColor:'#378ADD',backgroundColor:'rgba(55,138,221,0.07)',tension:0.3,pointRadius:2,borderDash:[5,3]},
+    {label:'Comprado',data:weeks.map(w=>{const r=data.find(x=>x.semana===w);return r?r.comprado:null;}),borderColor:'#1D9E75',backgroundColor:'rgba(29,158,117,0.07)',tension:0.3,pointRadius:2}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:9},maxRotation:45,autoSkip:true,maxTicksLimit:14},grid:{display:false}},y:{ticks:{callback:v=>v.toLocaleString('es-AR'),font:{size:11}},grid:{color:'rgba(128,128,128,0.1)'}}}}});
+}
+
+function renderProd(key){
+  const ids={mengual:{metrics:'mMetrics',bar:'mBarChart',mc:'mMonthChart',tabs:'mTabs',line:'mLineChart',mt:'mMonthTable'},algarve:{metrics:'aMetrics',bar:'aBarChart',mc:'aMonthChart',tabs:'aTabs',line:'aLineChart',mt:'aMonthTable'},juezperez:{metrics:'jMetrics',bar:'jBarChart',mc:'jMonthChart',tabs:'jTabs',line:'jLineChart',mt:'jMonthTable'}}[key];
+  renderMetrics(key,ids.metrics);renderBar(key,ids.bar);renderMonthChart(key,ids.mc);
+  renderTabs(key,ids.tabs,ids.line);renderLine(key,ids.line);renderMonthTable(key,ids.mt);
+}
+
+function renderGeneral(){
+  const fd=filteredByGen(),keys=['mengual','algarve','juezperez'];
+  document.getElementById('producerCards').innerHTML=keys.map(key=>{
+    const data=fd[key],tc=data.reduce((a,r)=>a+r.comprometido,0),tb=data.reduce((a,r)=>a+r.comprado,0),pct=cumpl(tc,tb);
+    return`<div class="producer-card"><h3>${SOURCES[key].label}</h3><div class="zone"><i class="ti ti-map-pin"></i> ${SOURCES[key].zona}</div><div class="big ${bclass(pct)}">${pct}%</div><div class="sub">${tb.toLocaleString('es-AR')} / ${tc.toLocaleString('es-AR')} kg</div></div>`;
+  }).join('');
+
+  const allProds=[...new Set(keys.flatMap(k=>DATA[k].map(r=>r.producto)))].sort();
+  destroyChart('genBarChart');
+  charts['genBarChart']=new Chart(document.getElementById('genBarChart'),{type:'bar',data:{labels:allProds,datasets:keys.map(key=>({label:SOURCES[key].label,data:allProds.map(p=>cumpl(fd[key].filter(r=>r.producto===p).reduce((a,r)=>a+r.comprometido,0),fd[key].filter(r=>r.producto===p).reduce((a,r)=>a+r.comprado,0))),backgroundColor:COLORS[key],borderRadius:3}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,labels:{font:{size:11},boxWidth:10,boxHeight:10}}},scales:{x:{ticks:{autoSkip:false,font:{size:11}},grid:{display:false}},y:{max:150,ticks:{callback:v=>v+'%',font:{size:11}},grid:{color:'rgba(128,128,128,0.1)'}}}}});
+
+  const allData=[...fd.mengual,...fd.algarve,...fd.juezperez];
+  const mks=[...new Set(allData.map(r=>r.monthKey))].sort();
+  const mlabels=mks.map(mk=>{const p=mk.split('-');return MESES[parseInt(p[1])-1]+' '+p[0].slice(2);});
+  destroyChart('genMonthChart');
+  charts['genMonthChart']=new Chart(document.getElementById('genMonthChart'),{type:'bar',data:{labels:mlabels,datasets:keys.map(key=>({label:SOURCES[key].label,data:mks.map(mk=>cumpl(fd[key].filter(r=>r.monthKey===mk).reduce((a,r)=>a+r.comprometido,0),fd[key].filter(r=>r.monthKey===mk).reduce((a,r)=>a+r.comprado,0))),backgroundColor:COLORS[key],borderRadius:2}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,labels:{font:{size:11},boxWidth:10,boxHeight:10}}},scales:{x:{ticks:{font:{size:9},maxRotation:45,autoSkip:true,maxTicksLimit:18},grid:{display:false}},y:{max:150,ticks:{callback:v=>v+'%',font:{size:11}},grid:{color:'rgba(128,128,128,0.1)'}}}}});
+
+  const semMap={};
+  keys.forEach(key=>fd[key].forEach(r=>{if(!semMap[key])semMap[key]={};if(!semMap[key][r.semLabel])semMap[key][r.semLabel]={c:0,b:0};semMap[key][r.semLabel].c+=r.comprometido;semMap[key][r.semLabel].b+=r.comprado;}));
+  document.getElementById('genTableBody').innerHTML=keys.flatMap(key=>Object.keys(semMap[key]||{}).sort().map(sem=>{const{c,b}=semMap[key][sem],pct=cumpl(c,b);return`<tr><td style="font-weight:500">${SOURCES[key].label}</td><td style="color:var(--text2)">${sem}</td><td>${c.toLocaleString('es-AR')}</td><td>${b.toLocaleString('es-AR')}</td><td><span class="badge ${bc(pct)}">${pct}%</span></td></tr>`;})).join('');
+}
+
+async function loadAll(){
+  const badge=document.getElementById('statusBadge');
+  try{
+    await Promise.all(Object.keys(SOURCES).map(async key=>{
+      const url=`https://docs.google.com/spreadsheets/d/e/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SOURCES[key].gid}`;
+      const res=await fetch(url);
+      const text=await res.text();
+      DATA[key]=parseCSV(text);
+    }));
+    buildGlobalFilters();
+    buildAllSubFilters();
+    renderGeneral();
+    ['mengual','algarve','juezperez'].forEach(k=>renderProd(k));
+    badge.className='status ok';badge.innerHTML='<i class="ti ti-check"></i> Actualizado';
+    setTimeout(loadAll,300000);
+  }catch(e){
+    badge.className='status error';badge.innerHTML='<i class="ti ti-alert-circle"></i> Error al cargar';
+    console.error(e);
+  }
+}
+loadAll();
+</script>
+</body>
+</html>
